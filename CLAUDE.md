@@ -79,3 +79,27 @@ docs/formatting — there, review is just noise.
 over the current change, focused on **correctness** and **simplicity**. Treat agreement
 between the two engines as high-signal. Resolve or explicitly justify every Critical/High
 finding before saying the work is done.
+
+After applying any fixes from the review, **re-run the change's tests/verification** to
+confirm they work and didn't regress existing behavior — a review fix isn't done until it's
+re-validated.
+
+## 6. Incremental, Verifiable Changes
+
+**Prefer small, incremental, easily verifiable changes.**
+
+- Default to the smallest change that moves the goal forward and can be verified on its own.
+- If a change is large, stop and propose how to break it into incremental, independently
+  verifiable pieces (e.g. stacked PRs) *before* implementing. Get agreement on the breakdown.
+- Each piece should leave the codebase working and reviewable on its own.
+
+## 7. Design for Agent Verifiability
+
+**Make changes verifiable by LLM agents, not just by hand.**
+
+- Favor pure, testable functions and iteration loops that can be driven headlessly from the
+  CLI (no GPU/window/manual clicking) over behavior that can only be checked interactively.
+- When adding a capability, ask: "How would an agent confirm this works without a human?"
+  Build that path — a test, a `--capture`/inspect command, a deterministic harness.
+- When user interaction is genuinely required (e.g. visual tuning), build a *tight, rapid*
+  iteration loop with the user (fast feedback, small steps) rather than long manual cycles.

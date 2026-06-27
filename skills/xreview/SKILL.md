@@ -65,15 +65,37 @@ surrounding code as needed and return a structured findings list.
 
 ### Reviewer B — Codex CLI (Bash)
 
+Use general `codex exec` (read-only) and put **both the scope and the adversarial
+brief in the prompt** — tell Codex the git range to inspect. `-o` writes the final
+message to a file; read it back after the command exits.
+
 ```sh
-codex exec review --base "<BASE>" -o /tmp/xreview-codex.md "<adversarial brief>"
-# variants:
-#   uncommitted:  codex exec review --uncommitted -o /tmp/xreview-codex.md "..."
-#   single commit: codex exec review --commit <sha>  -o /tmp/xreview-codex.md "..."
+codex exec -s read-only -c model_reasoning_effort="medium" -o /tmp/xreview-codex.md \
+  "In this repo, review ONLY the changes from \`git diff <BASE>...HEAD\` (and \`git status\`
+   for uncommitted edits). Read surrounding code as needed. NOTE: the code already builds
+   and tests pass, so do not report compile-error guesses unless proven from the code.
+   <adversarial brief>. Output findings grouped by severity." < /dev/null
 ```
 
-`codex exec review` is non-interactive and read-only (it only inspects the diff).
-`-o` writes the final review to the file; read it back after the command exits.
+Two hard-won defaults, both required:
+
+- **`< /dev/null` (close stdin).** Without it, `codex exec` can block indefinitely on
+  stdin (especially when backgrounded) — it sits at ~0% CPU producing no output. Always
+  redirect stdin from `/dev/null`.
+- **`model_reasoning_effort="medium"`.** At `low`, Codex emits plausible-but-wrong
+  findings (e.g. false "won't compile" claims). Medium is the floor for trustworthy
+  review. The `NOTE` that the code builds/tests pass further suppresses compile-guess noise.
+
+If it's slow, run it as a background Bash command (still with `< /dev/null`) and collect
+`/tmp/xreview-codex.md` once it finishes. Cap it with `timeout` so a stall can't wedge the
+skill.
+
+> **Do NOT use `codex exec review --base <BRANCH> "<prompt>"`.** In current Codex,
+> the scope flags (`--base` / `--uncommitted` / `--commit`) are *mutually
+> exclusive* with a custom `[PROMPT]` — combining them errors out. The built-in
+> `codex exec review --base <BRANCH>` (no prompt) works but uses Codex's own review
+> instructions, losing the shared adversarial/simplicity framing. Embedding the
+> range in a plain `codex exec` prompt (above) keeps both engines symmetric.
 
 ### Shared adversarial brief (give to BOTH reviewers verbatim)
 
@@ -103,6 +125,14 @@ After both reviewers return:
    location, the problem, which engine(s) flagged it, and the recommended fix.
 4. End with a one-line **verdict**: ship as-is, or fix-first — plus the count of
    agreed Critical/High issues.
+
+## Step 4 — After acting on findings, re-validate
+
+If you apply fixes in response to the review, **re-run the change's verification**
+(its tests, build, and/or the relevant CLI/inspect command) to confirm the fixes
+work *and* didn't regress existing behavior. A review fix is not done until it's
+re-validated — fixing one issue commonly introduces another. For substantial
+fixes, re-run `/xreview` on the updated change.
 
 ## Failure handling
 
