@@ -60,12 +60,6 @@ For multi-step tasks, state a brief plan:
 
 Strong success criteria let you loop independently. Weak criteria ("make it work") require constant clarification.
 
----
-
-**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, and clarifying questions come before implementation rather than after mistakes.
-
----
-
 ## 5. Review Non-Trivial Changes
 
 Before treating a non-trivial change as done, run the `/xreview` skill and address its
@@ -103,3 +97,7 @@ re-validated.
   Build that path — a test, a `--capture`/inspect command, a deterministic harness.
 - When user interaction is genuinely required (e.g. visual tuning), build a *tight, rapid*
   iteration loop with the user (fast feedback, small steps) rather than long manual cycles.
+
+---
+
+**These guidelines are working if:** fewer unnecessary changes in diffs, fewer rewrites due to overcomplication, clarifying questions come before implementation rather than after mistakes, and the agent can validate its changes independently.
