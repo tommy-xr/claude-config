@@ -7,6 +7,9 @@ description: >-
   findings. Stack-aware: by default reviews the current branch against its PARENT
   (the PR base ref), not main. Use before committing/pushing or opening a PR on a
   non-trivial change, or whenever asked to review a diff, branch, commit, or PR.
+  Optional `--media <paths>` adds visual verification of a rendering change: the
+  Claude reviewer looks at the supplied screenshots/GIFs and checks the output
+  actually exercises the feature the diff claims.
 ---
 
 # xreview — cross-engine adversarial review
@@ -51,6 +54,15 @@ parent, not everything since `main`. Resolve scope from the skill argument:
 Print the resolved scope (base + range) before reviewing, so it's clear what was
 covered.
 
+**Optional `--media <paths>` (visual changes).** A comma-separated list of local
+image/GIF paths (screenshots/GIFs of a rendering change). It's a modifier, not a
+scope — combine it with any scope above (e.g. `pr 151 --media a.gif,b.png`, or
+alone for the auto scope). When present, the Claude reviewer (Step 2A) also *looks
+at* the media and verifies the rendered output actually exercises and matches the
+feature the diff claims. Codex gets no media (no vision). For animation, supply a
+couple of stills captured at **different** times in addition to the GIF — `Read`
+shows only a single GIF frame, so motion must be evidenced by distinct frames.
+
 ## Step 2 — Launch both reviewers IN PARALLEL
 
 Issue both calls **in the same message** so they run concurrently. (If Codex is
@@ -63,11 +75,22 @@ Spawn a `general-purpose` subagent. Give it the resolved scope, the exact git
 commands to inspect it, and the shared adversarial brief below. Tell it to read
 surrounding code as needed and return a structured findings list.
 
+**Visual verification (only when `--media` was given).** Also pass the media paths
+to this subagent and tell it to `Read` each one and add a third axis:
+
+> 3. **Visual correctness** — does the rendered output actually show the feature
+>    the diff claims, and does it look right? Cite concretely what each image
+>    does/does not show. If the claimed feature isn't visible, looks broken, or the
+>    frames don't reflect the stated behavior (e.g. no motion across frames that
+>    should animate), that's a **High** finding. Don't rubber-stamp — a pretty
+>    image that doesn't exercise the changed code is still a finding.
+
 ### Reviewer B — Codex CLI (Bash)
 
 Use general `codex exec` (read-only) and put **both the scope and the adversarial
 brief in the prompt** — tell Codex the git range to inspect. `-o` writes the final
-message to a file; read it back after the command exits.
+message to a file; read it back after the command exits. (Codex reviews code only —
+do not pass it `--media`; it has no vision. Visual verification is Claude-side.)
 
 ```sh
 codex exec -s read-only -c model_reasoning_effort="medium" -o /tmp/xreview-codex.md \
@@ -123,7 +146,10 @@ After both reviewers return:
 2. Drop duplicates and nits.
 3. Present a single severity-ranked list (Critical → High → Medium). For each:
    location, the problem, which engine(s) flagged it, and the recommended fix.
-4. End with a one-line **verdict**: ship as-is, or fix-first — plus the count of
+4. Include any **visual-correctness** findings from the `--media` reviewer here
+   too — they're Claude-only (never [AGREED], since Codex has no vision) and cite
+   the image instead of a `file:line`, but they rank by severity like the rest.
+5. End with a one-line **verdict**: ship as-is, or fix-first — plus the count of
    agreed Critical/High issues.
 
 ## Step 4 — After acting on findings, re-validate
